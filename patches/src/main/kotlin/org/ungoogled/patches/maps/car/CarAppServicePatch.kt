@@ -209,15 +209,16 @@ private val carAppManifestPatch = resourcePatch(
                 }
             }
         }
-        // Keep `notification` alongside `template` (only drop legacy `projection`):
-        // Android Auto on Vivo China ROM (OriginOS CN) hides the app from the launcher
-        // when `automotive_description.xml` advertises `template` alone.
+        // Advertise the navigation template alone. Keeping `notification` causes Android Auto
+        // to show an empty messaging screen ("No new messages during this drive") whenever the
+        // host blocks the sideloaded Car App Library service.
         document("res/xml/automotive_description.xml").use { description ->
             val app = description.documentElement
-            val projection = (0 until app.childNodes.length).map { app.childNodes.item(it) }
+            val legacyCapabilities = setOf("projection", "notification")
+            val legacy = (0 until app.childNodes.length).map { app.childNodes.item(it) }
                 .filterIsInstance<Element>()
-                .filter { it.tagName == "uses" && it.getAttribute("name") == "projection" }
-            projection.forEach { app.removeChild(it) }
+                .filter { it.tagName == "uses" && it.getAttribute("name") in legacyCapabilities }
+            legacy.forEach { app.removeChild(it) }
         }
     }
 }
@@ -293,8 +294,8 @@ val carAppServicePatch = bytecodePatch(
     description = "Adds a Car App Library service so Android Auto lists Maps as a navigation app and shows " +
         "Maps' own car UI on it. Sends directions to supported vehicle displays. " +
         "Adds speed and alert overlays from Waze Mod, the stock VIETMAP LIVE 3.4.3 widget, or WYN, " +
-        "plus xADAS distance and an optional flashing border when speeding on Android Auto. Off by default.",
-    default = false,
+        "plus xADAS distance and an optional flashing border when speeding on Android Auto.",
+    default = true,
 ) {
     compatibleWith(COMPATIBILITY_MAPS)
     dependsOn(sharedExtensionPatch, activityContextHookPatch, carAppManifestPatch)
